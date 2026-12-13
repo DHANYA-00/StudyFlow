@@ -1,0 +1,368 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ==================================================
+   BERRY THEME - change the colours here only
+   ================================================== */
+:root {
+    --bg: #140d18;
+    --bg-end: #1a1022;
+    --sidebar: #1b1121;
+    --card: #251630;
+    --accent: #ec4899;
+    --accent-dark: #be185d;
+    --accent-glow: rgba(236, 72, 153, 0.28);
+    --text: #f6e9f3;
+    --muted: #a98ba0;
+    --border: rgba(246, 233, 243, 0.10);
+    --border-soft: rgba(246, 233, 243, 0.06);
+}
+
+html, body, .stApp, button, input, textarea, select {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background: linear-gradient(160deg, var(--bg) 0%, var(--bg-end) 100%);
+    color: var(--text);
+}
+
+[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    padding-top: 2rem;
+    max-width: 1200px;
+}
+
+h1, h2, h3 {
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+
+::selection {
+    background: var(--accent);
+    color: #fff;
+}
+
+/* ---------- While the app is busy, dim old content (never hide it) ---------- */
+[data-testid="stMain"] [data-stale="true"],
+section.main [data-stale="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+}
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebar"] {
+    background: var(--sidebar);
+    border-right: 1px solid var(--border-soft);
+}
+
+/* Same gap between everything in the sidebar */
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
+    gap: 0.4rem;
+}
+[data-testid="stSidebar"] [data-testid="stElementContainer"],
+[data-testid="stSidebar"] .stButton {
+    margin: 0;
+}
+
+/* Tighter, equal spacing inside nested expanders */
+[data-testid="stSidebar"] [data-testid="stExpander"] details > div {
+    padding: 0.4rem 0.5rem;
+}
+
+/* ---------- Buttons (compact) ---------- */
+.stButton > button {
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.85rem;
+    padding: 0.25rem 0.8rem;
+    min-height: 2.1rem;
+    transition: all 0.2s ease;
+}
+.stButton > button:hover {
+    transform: translateY(-1px);
+    border-color: var(--accent);
+    color: var(--text);
+    box-shadow: 0 6px 18px var(--accent-glow);
+}
+.stButton > button[kind="primary"],
+.stButton > button[data-testid="stBaseButton-primary"] {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    border: none;
+    color: #fff;
+}
+
+/* All sidebar buttons: same height, full width, no hover shift */
+[data-testid="stSidebar"] .stButton > button {
+    width: 100%;
+    min-height: 2.3rem;
+    font-size: 0.9rem;
+    transform: none;
+}
+[data-testid="stSidebar"] .stButton > button:hover {
+    transform: none;
+}
+
+/* Equal gaps between buttons placed in columns */
+[data-testid="stHorizontalBlock"] {
+    gap: 0.5rem;
+}
+[data-testid="stHorizontalBlock"] .stButton > button {
+    width: 100%;
+}
+
+/* ---------- Sidebar LU rows ---------- */
+[class*="st-key-lu_"] button {
+    justify-content: flex-start;
+    text-align: left;
+    font-weight: 500;
+    font-size: 0.85rem;
+    min-height: 2.3rem;
+    border: 1px solid transparent;
+    border-left-width: 5px;
+    border-radius: 6px;
+}
+[class*="st-key-lu_"] button p {
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+[class*="st-key-lu_"] button:hover {
+    filter: brightness(1.3);
+    transform: none;
+    box-shadow: none;
+}
+
+/* Hide the invisible marker that app.py places before each LU button */
+[data-testid="stElementContainer"]:has(.lu-marker),
+.element-container:has(.lu-marker) {
+    display: none;
+}
+
+/* Status colours: the marker sits right before its button */
+[data-testid="stElementContainer"]:has(.lu-done) + div button,
+.element-container:has(.lu-done) + div button {
+    border-left-color: #16a34a !important;
+    background: rgba(22, 163, 74, 0.18) !important;
+}
+[data-testid="stElementContainer"]:has(.lu-partial) + div button,
+.element-container:has(.lu-partial) + div button {
+    border-left-color: #d97706 !important;
+    background: rgba(217, 119, 6, 0.18) !important;
+}
+[data-testid="stElementContainer"]:has(.lu-none) + div button,
+.element-container:has(.lu-none) + div button {
+    border-left-color: #dc2626 !important;
+    background: rgba(220, 38, 38, 0.18) !important;
+}
+
+/* The LU that is currently open */
+[data-testid="stElementContainer"]:has(.lu-sel) + div button,
+.element-container:has(.lu-sel) + div button {
+    font-weight: 700 !important;
+    outline: 1px solid rgba(246, 233, 243, 0.35);
+}
+
+/* ---------- Cards, metrics, expanders ---------- */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 14px;
+    background: rgba(37, 22, 48, 0.55);
+    border-color: var(--border);
+}
+
+[data-testid="stMetric"] {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 18px;
+}
+[data-testid="stMetricLabel"] {
+    color: var(--muted);
+}
+
+[data-testid="stExpander"] {
+    border-radius: 12px;
+    border: 1px solid var(--border);
+}
+
+/* ---------- Inputs and tabs ---------- */
+.stTextInput input, .stTextArea textarea, .stSelectbox > div > div {
+    border-radius: 10px;
+}
+.stTextInput input:focus, .stTextArea textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.stTabs [data-baseweb="tab"] {
+    font-weight: 600;
+    padding: 10px 16px;
+}
+
+/* ---------- Chat ---------- */
+[data-testid="stChatMessage"] {
+    background: var(--card);
+    border: 1px solid var(--border-soft);
+    border-radius: 12px;
+}
+
+/* ---------- Captions and dividers ---------- */
+[data-testid="stCaptionContainer"] {
+    color: var(--muted);
+}
+hr {
+    border-color: var(--border);
+}
+
+/* ==================================================
+   LOGIN / SIGN-UP PAGE (only active when the
+   .auth-marker from ui/auth_view.py is on the page)
+   ================================================== */
+
+/* Hide the invisible marker itself */
+[data-testid="stElementContainer"]:has(.auth-marker),
+.element-container:has(.auth-marker) {
+    display: none;
+}
+
+/* Narrow, centered column with space above */
+.block-container:has(.auth-marker) {
+    max-width: 580px;
+    padding: 7vh 1.5rem 2rem;
+}
+
+/* Brand block */
+.auth-brand {
+    text-align: center;
+    margin-bottom: 1.5rem;
+}
+.auth-logo {
+    font-size: 3.2rem;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+.auth-title {
+    font-size: 2.4rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text);
+}
+.auth-tagline {
+    color: var(--muted);
+    font-size: 1.05rem;
+    margin-top: 0.3rem;
+}
+
+/* The card */
+.block-container:has(.auth-marker) [data-testid="stVerticalBlockBorderWrapper"] {
+    border-radius: 18px;
+    padding: 0.75rem 1rem 1rem;
+    background: rgba(37, 22, 48, 0.75);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+
+/* Tabs: equal width, centered labels */
+.block-container:has(.auth-marker) [data-baseweb="tab-list"],
+.block-container:has(.auth-marker) [role="tablist"] {
+    display: flex;
+    width: 100%;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+}
+.block-container:has(.auth-marker) [data-baseweb="tab"],
+.block-container:has(.auth-marker) [role="tab"] {
+    flex: 1 1 0;
+    justify-content: center;
+    font-size: 1rem;
+}
+
+/* Hide the "Press Enter to submit form" hint that overlaps long emails */
+.block-container:has(.auth-marker) [data-testid="InputInstructions"] {
+    display: none;
+}
+
+/* Larger, easier-to-tap fields */
+.block-container:has(.auth-marker) .stTextInput input {
+    min-height: 2.8rem;
+    font-size: 1rem;
+}
+.block-container:has(.auth-marker) .stTextInput label p {
+    font-size: 0.95rem;
+}
+
+/* Remove the second border around the form */
+.block-container:has(.auth-marker) [data-testid="stForm"] {
+    border: none;
+    padding: 0;
+}
+
+/* Headings inside each tab */
+.auth-heading {
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--text);
+    margin: 1rem 0 0.15rem;
+}
+.auth-sub {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-bottom: 1rem;
+}
+
+/* Full-width, slightly taller submit button */
+.block-container:has(.auth-marker) [data-testid="stFormSubmitButton"] button {
+    width: 100%;
+    min-height: 3rem;
+    font-size: 1rem;
+    margin-top: 0.5rem;
+}
+.block-container:has(.auth-marker) [data-testid="stFormSubmitButton"] button[kind="primaryFormSubmit"],
+.block-container:has(.auth-marker) [data-testid="stFormSubmitButton"] button[data-testid="stBaseButton-primaryFormSubmit"] {
+    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+    border: none;
+    color: #fff;
+}
+
+/* Footer note */
+.auth-foot {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 1.25rem;
+}
+
+/* ---------- Toast pop-ups (e.g. "Learning Unit saved") ---------- */
+[data-testid="stToast"],
+[data-baseweb="toast"] {
+    background: var(--card) !important;
+    color: var(--text) !important;
+    border: 1px solid var(--accent);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 18px var(--accent-glow);
+}
+[data-testid="stToast"] *,
+[data-baseweb="toast"] * {
+    color: var(--text) !important;
+}
+
+/* ---------- Placeholder text: lighter than labels ---------- */
+
+.stTextInput input,
+.stTextArea textarea {
+    color: var(--text) !important;
+}
+
+.stTextInput input::placeholder,
+.stTextArea textarea::placeholder {
+    color: #8f7c85 !important;
+    opacity: 1 !important;
+}
+
