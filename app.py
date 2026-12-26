@@ -95,6 +95,11 @@ if (
 
     st.session_state.cookie_checked = True
 
+    st.write(
+        "DEBUG: Cookie available:",
+        AUTH_COOKIE_NAME in st.context.cookies
+    )
+
     saved_token = st.context.cookies.get(AUTH_COOKIE_NAME)
 
     if saved_token:
