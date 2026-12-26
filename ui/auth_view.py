@@ -51,6 +51,53 @@ def delete_auth_cookie():
 
 
 # --------------------------------------------------
+# NATIVE STREAMLIT COMPONENT - READ AUTH COOKIE
+# --------------------------------------------------
+
+_AUTH_COOKIE_READER = st.components.v2.component(
+    "studyflow_auth_cookie_reader",
+    js="""
+    export default function(component) {
+        const { setStateValue } = component;
+
+        const cookieName = "studyflow_auth_token=";
+
+        const cookie = document.cookie
+            .split(";")
+            .map(item => item.trim())
+            .find(item => item.startsWith(cookieName));
+
+        const token = cookie
+            ? decodeURIComponent(
+                cookie.substring(cookieName.length)
+              )
+            : "";
+
+        setStateValue("cookie", token);
+    }
+    """
+)
+
+
+def get_auth_cookie():
+    """
+    Read the authentication cookie directly from the browser.
+
+    Returns:
+        None: Browser component has not returned a result yet.
+        "": Cookie does not exist.
+        str: Authentication token.
+    """
+
+    result = _AUTH_COOKIE_READER(
+        key="studyflow_auth_cookie_reader",
+        on_cookie_change=lambda: None
+    )
+
+    return result.cookie
+
+
+# --------------------------------------------------
 # PAGE PIECES
 # --------------------------------------------------
 

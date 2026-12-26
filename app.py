@@ -8,9 +8,9 @@ from ui.styles import load_css
 
 from ui.auth_view import (
     render_auth_page,
-    AUTH_COOKIE_NAME,
     set_auth_cookie,
-    delete_auth_cookie
+    delete_auth_cookie,
+    get_auth_cookie
 )
 
 from database.db import init_db
@@ -79,31 +79,36 @@ def clear_data_cache():
 # AUTHENTICATION
 # --------------------------------------------------
 
-# After logout: remove the old cookie from the browser
-if st.session_state.pop("clear_cookie_pending", False):
+# After logout: remove the old cookie from the browser.
+logout_cookie_cleared = st.session_state.pop(
+    "clear_cookie_pending",
+    False
+)
+
+if logout_cookie_cleared:
     delete_auth_cookie()
 
 if "current_user" not in st.session_state:
     st.session_state.current_user = None
 
 
-# Restore the login from the browser cookie (once per visit)
+# Restore the login from the browser cookie.
+# Skip restoration on the immediate logout rerun to avoid reusing stale
+# component state before the browser has processed cookie deletion.
 if (
     st.session_state.current_user is None
-    and not st.session_state.get("cookie_checked")
+    and not logout_cookie_cleared
 ):
 
-    st.session_state.cookie_checked = True
+    saved_token = get_auth_cookie()
 
-    st.write(
-        "DEBUG: Cookies received by Streamlit:",
-        list(st.context.cookies.keys())
-    )
-
-    saved_token = st.context.cookies.get(AUTH_COOKIE_NAME)
+    # The component initially returns None while its JavaScript runs.
+    # setStateValue() triggers a rerun with the cookie value.
+    if saved_token is None:
+        st.info("Checking your saved login...")
+        st.stop()
 
     if saved_token:
-
         try:
             restored_user = validate_auth_session(saved_token)
 
@@ -112,11 +117,13 @@ if (
                 st.session_state.auth_token = saved_token
 
         except Exception:
-            # Database busy: try again on the next run
-            st.session_state.cookie_checked = False
+            st.error(
+                "Unable to restore your login. Please refresh the page."
+            )
+            st.stop()
 
 
-# Show the login / sign-up page if nobody is logged in
+# Show the login / sign-up page if nobody is logged in.
 if st.session_state.current_user is None:
 
     render_auth_page(
@@ -128,7 +135,7 @@ if st.session_state.current_user is None:
     st.stop()
 
 
-# Save the "remember me" cookie (runs once, right after login)
+# Save the "remember me" cookie (runs once, right after login).
 pending_token = st.session_state.pop("pending_cookie_token", None)
 
 if pending_token:
@@ -346,20 +353,17 @@ def render_application():
         use_container_width=True
     ):
 
-        # Remove the saved login from the database
-        for token in {
-            st.session_state.get("auth_token"),
-            st.context.cookies.get(AUTH_COOKIE_NAME)
-        }:
-            if token:
-                try:
-                    revoke_auth_session(token)
-                except Exception:
-                    pass
+        # Revoke the saved login session in the database.
+        token = st.session_state.get("auth_token")
 
-        # Reset the session and remove the cookie on the next run
+        if token:
+            try:
+                revoke_auth_session(token)
+            except Exception:
+                pass
+
+        # Reset the session and remove the browser cookie on the next run.
         st.session_state.clear()
-        st.session_state.cookie_checked = True
         st.session_state.clear_cookie_pending = True
 
         st.rerun()
