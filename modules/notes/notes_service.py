@@ -1,4 +1,7 @@
-from services.ai_service import get_ai_response, stream_ai_response
+from services.ai_service import (
+    get_ai_response_async,
+    stream_ai_response_async
+)
 
 
 def _subject_style_guidance(subject_type):
@@ -30,7 +33,7 @@ def _subject_style_guidance(subject_type):
     )
 
 
-def generate_study_notes(
+async def generate_study_notes(
     subject,
     module,
     topic,
@@ -40,11 +43,13 @@ def generate_study_notes(
     stream=False
 ):
     """
-    Create study notes for one Learning Unit.
+    Create study notes for one Learning Unit asynchronously.
 
     stream=False: returns the full notes as one string.
-    stream=True:  returns a generator that yields the notes piece by piece
-                  (use it with st.write_stream so text appears immediately).
+    stream=True:  returns an async generator that yields notes
+                  piece by piece after awaiting this function.
+
+    Use the returned async generator with st.write_stream().
     """
 
     subject_guidance = _subject_style_guidance(subject_type)
@@ -347,6 +352,12 @@ Return only the finished teaching notes.
 """
 
     if stream:
-        return stream_ai_response(prompt, max_tokens=max_tokens)
+        return stream_ai_response_async(
+            prompt,
+            max_tokens=max_tokens
+        )
 
-    return get_ai_response(prompt, max_tokens=max_tokens)
+    return await get_ai_response_async(
+        prompt,
+        max_tokens=max_tokens
+    )

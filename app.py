@@ -1,3 +1,4 @@
+import asyncio
 import time
 
 import streamlit as st
@@ -240,6 +241,31 @@ def save_learning_unit(form_no, user_id):
         st.session_state.save_lu_error = (
             f"Unable to save Learning Unit: {e}"
         )
+
+
+async def stream_study_notes(
+    subject,
+    module,
+    topic,
+    content,
+    subject_type
+):
+    """
+    Generate study notes using the asynchronous AI service
+    and yield the response chunks to Streamlit.
+    """
+
+    notes_stream = await generate_study_notes(
+        subject=subject,
+        module=module,
+        topic=topic,
+        content=content,
+        subject_type=subject_type,
+        stream=True
+    )
+
+    async for chunk in notes_stream:
+        yield chunk
 
 
 def scroll_to_anchor(anchor_id):
@@ -733,13 +759,12 @@ def render_application():
                     start_time = time.perf_counter()
 
                     notes = st.write_stream(
-                        generate_study_notes(
+                        stream_study_notes(
                             subject=selected_topic["subject"],
                             module=selected_topic["module"],
                             topic=selected_topic["title"],
                             content=selected_topic["content"],
-                            subject_type=subject_type,
-                            stream=True
+                            subject_type=subject_type
                         )
                     )
 
@@ -835,12 +860,14 @@ def render_application():
 
                         with st.spinner("Preparing your questions..."):
 
-                            questions = generate_questions(
-                                subject=selected_topic["subject"],
-                                module=selected_topic["module"],
-                                topic=selected_topic["title"],
-                                content=selected_topic["content"],
-                                study_notes=latest_notes
+                            questions = asyncio.run(
+                                generate_questions(
+                                    subject=selected_topic["subject"],
+                                    module=selected_topic["module"],
+                                    topic=selected_topic["title"],
+                                    content=selected_topic["content"],
+                                    study_notes=latest_notes
+                                )
                             )
 
                             st.session_state[quiz_key] = questions
@@ -991,13 +1018,15 @@ def render_application():
                             for message in st.session_state[chat_key][:-1]
                         )
 
-                        response = answer_question(
-                            subject=selected_topic["subject"],
-                            topic=selected_topic["title"],
-                            original_content=selected_topic["content"],
-                            study_notes=latest_chat_notes,
-                            chat_history=history,
-                            question=user_question
+                        response = asyncio.run(
+                            answer_question(
+                                subject=selected_topic["subject"],
+                                topic=selected_topic["title"],
+                                original_content=selected_topic["content"],
+                                study_notes=latest_chat_notes,
+                                chat_history=history,
+                                question=user_question
+                            )
                         )
 
                     st.session_state[chat_key].append({

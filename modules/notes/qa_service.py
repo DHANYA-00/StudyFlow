@@ -1,7 +1,7 @@
-from services.ai_service import get_ai_response
+from services.ai_service import get_ai_response_async
 
 
-def answer_question(
+async def answer_question(
     subject,
     topic,
     original_content,
@@ -65,4 +65,7 @@ Keep the explanation focused and understandable.
 Answer the student's question now.
 """
 
-    return get_ai_response(prompt, max_tokens=1500)
+    return await get_ai_response_async(
+        prompt,
+        max_tokens=1500
+    )

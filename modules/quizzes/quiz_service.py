@@ -3,19 +3,20 @@ import random
 import re
 from difflib import SequenceMatcher
 
-from services.ai_service import get_ai_response
+from services.ai_service import get_ai_response_async
 
 LETTERS = ["A", "B", "C", "D"]
 MAX_ATTEMPTS = 3
-TOKENS_PER_QUESTION = 700          # question + 4 options + explanation
-MAX_NOTES_CHARS = 6000             # cap on study notes sent to the model
-SIMILARITY_LIMIT = 0.80            # questions more similar than this are duplicates
+TOKENS_PER_QUESTION = 700
+MAX_NOTES_CHARS = 6000
+SIMILARITY_LIMIT = 0.80
 
 # Options that make a question ambiguous or break option shuffling
 _BAD_OPTION = re.compile(
     r"^(all of the above|none of the above|both\s+[a-d]\s*(and|&)\s*[a-d]|[a-d]\s*(and|&)\s*[a-d])\.?$",
     re.IGNORECASE,
 )
+
 # References to option letters break after shuffling
 _LETTER_REF = re.compile(r"\b(option|choice|answer)\s+\(?[A-D]\)?\b", re.IGNORECASE)
 
@@ -23,23 +24,30 @@ _LETTER_REF = re.compile(r"\b(option|choice|answer)\s+\(?[A-D]\)?\b", re.IGNOREC
 # ----------------------------------------------------------------------
 # Helpers
 # ----------------------------------------------------------------------
+
 def _extract_json(response):
     """Pull the first JSON object out of the model response."""
+
     if not isinstance(response, str) or not response.strip():
         raise ValueError("Empty response from AI.")
 
     text = response.strip()
     start = text.find("{")
+
     if start == -1:
         raise ValueError("No valid JSON found.")
 
     try:
         data, _ = json.JSONDecoder().raw_decode(text[start:])
+
     except json.JSONDecodeError as error:
-        raise ValueError(f"Response was not valid JSON (possibly cut off): {error}")
+        raise ValueError(
+            f"Response was not valid JSON (possibly cut off): {error}"
+        )
 
     if not isinstance(data, dict):
         raise ValueError("JSON root must be an object.")
+
     return data
 
 
@@ -49,6 +57,7 @@ def _normalize(text):
 
 def _validate_questions(data, expected_count):
     """Validate and clean the questions. Returns a list of clean dicts."""
+
     questions = data.get("questions")
 
     if not isinstance(questions, list) or len(questions) != expected_count:
@@ -68,34 +77,45 @@ def _validate_questions(data, expected_count):
 
         # --- question text ---
         text = item["question"]
+
         if not isinstance(text, str) or not text.strip():
             raise ValueError(f"{label}: question text is empty.")
+
         text = text.strip()
 
         normalized = _normalize(text)
+
         for earlier in seen:
             if SequenceMatcher(None, normalized, earlier).ratio() > SIMILARITY_LIMIT:
                 raise ValueError(f"{label}: duplicate or near-duplicate question.")
+
         seen.append(normalized)
 
         # --- options ---
         raw_options = item["options"]
+
         if not isinstance(raw_options, dict):
             raise ValueError(f"{label}: invalid options format.")
 
         options = {}
+
         for key, value in raw_options.items():
+
             if not isinstance(key, str):
                 raise ValueError(f"{label}: invalid option key.")
+
             options[key.strip().upper()] = value
 
         if set(options) != set(LETTERS):
             raise ValueError(f"{label}: needs exactly four options A, B, C, D.")
 
         for key, value in options.items():
+
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{label}: option {key} is empty.")
+
             options[key] = value.strip()
+
             if _BAD_OPTION.match(options[key]):
                 raise ValueError(
                     f"{label}: 'all/none of the above' or 'both X and Y' style options are not allowed."
@@ -106,18 +126,24 @@ def _validate_questions(data, expected_count):
 
         # --- correct answer ---
         correct = item["correct_answer"]
+
         correct = correct.strip().upper() if isinstance(correct, str) else ""
+
         if correct not in LETTERS:
             raise ValueError(f"{label}: invalid correct answer.")
 
         # --- explanation ---
         explanation = item["explanation"]
+
         if not isinstance(explanation, str) or not explanation.strip():
             raise ValueError(f"{label}: explanation is empty.")
+
         explanation = explanation.strip()
 
         if _LETTER_REF.search(explanation) or _LETTER_REF.search(text):
-            raise ValueError(f"{label}: must not refer to option letters in the question or explanation.")
+            raise ValueError(
+                f"{label}: must not refer to option letters in the question or explanation."
+            )
 
         cleaned.append(
             {
@@ -136,10 +162,14 @@ def _shuffle_options(questions):
     Randomise option positions so the correct answer is not biased
     towards one letter (LLMs love putting answers on B or C).
     """
+
     shuffled = []
+
     for q in questions:
+
         correct_text = q["options"][q["correct_answer"]]
         texts = [q["options"][letter] for letter in LETTERS]
+
         random.shuffle(texts)
 
         new_options = dict(zip(LETTERS, texts))
@@ -153,19 +183,31 @@ def _shuffle_options(questions):
                 "explanation": q["explanation"],
             }
         )
+
     return shuffled
 
 
-def _verify_answers(subject, topic, content, questions):
+# ----------------------------------------------------------------------
+# ASYNCHRONOUS ANSWER VERIFICATION
+# ----------------------------------------------------------------------
+
+async def _verify_answers(subject, topic, content, questions):
     """
     Optional second pass: a fresh call answers every question using only the
     LU, WITHOUT seeing the answer key. Any mismatch means the question is
     wrong, ambiguous, or not supported by the LU.
     """
+
     blocks = []
+
     for number, q in enumerate(questions, start=1):
-        opts = "\n".join(f"{letter}. {q['options'][letter]}" for letter in LETTERS)
+
+        opts = "\n".join(
+            f"{letter}. {q['options'][letter]}" for letter in LETTERS
+        )
+
         blocks.append(f"Q{number}. {q['question']}\n{opts}")
+
     quiz_text = "\n\n".join(blocks)
 
     prompt = f"""
@@ -188,7 +230,13 @@ Return ONLY valid JSON, no other text:
 The list must have exactly {len(questions)} items, in question order.
 """
 
-    data = _extract_json(get_ai_response(prompt, max_tokens=300, json_mode=True))
+    response = await get_ai_response_async(
+        prompt,
+        max_tokens=300,
+        json_mode=True
+    )
+
+    data = _extract_json(response)
     answers = data.get("answers")
 
     if not isinstance(answers, list) or len(answers) != len(questions):
@@ -199,6 +247,7 @@ The list must have exactly {len(questions)} items, in question order.
         for number, (given, q) in enumerate(zip(answers, questions), start=1)
         if str(given).strip().upper() != q["correct_answer"]
     ]
+
     if wrong:
         raise ValueError(
             "Answer check failed for question(s) "
@@ -207,8 +256,14 @@ The list must have exactly {len(questions)} items, in question order.
         )
 
 
+# ----------------------------------------------------------------------
+# PROMPT BUILDER
+# ----------------------------------------------------------------------
+
 def _build_prompt(subject, module, topic, content, notes_block, count, feedback):
+
     feedback_block = ""
+
     if feedback:
         feedback_block = f"""
 IMPORTANT - YOUR PREVIOUS ATTEMPT WAS REJECTED:
@@ -294,9 +349,10 @@ Return ONLY valid JSON. No Markdown, no code fences, no extra text.
 
 
 # ----------------------------------------------------------------------
-# Public function
+# ASYNCHRONOUS PUBLIC FUNCTION
 # ----------------------------------------------------------------------
-def generate_questions(
+
+async def generate_questions(
     subject,
     module,
     topic,
@@ -307,16 +363,16 @@ def generate_questions(
     verify=False,
 ):
     """
-    Generate MCQs for a Learning Unit.
+    Generate MCQs for a Learning Unit asynchronously.
 
     use_study_notes: send (trimmed) study notes as supporting reference.
-        Off by default: the notes can be very long, cost many tokens, and may
-        contain extra teaching examples that are not part of the LU.
-    verify: run a second AI pass that answers the quiz blind and rejects
-        questions whose answer key does not match. More reliable, but doubles cost.
+    verify: run a second asynchronous AI pass that checks the answer key.
     """
+
     notes_block = ""
+
     if use_study_notes and isinstance(study_notes, str) and study_notes.strip():
+
         notes_block = (
             "\nSTUDY NOTES (SUPPORTING REFERENCE ONLY - never use information "
             "that is not in the original LU):\n"
@@ -327,29 +383,47 @@ def generate_questions(
     last_error = "Unknown error."
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
+
         feedback = last_error if attempt > 1 else None
+
         prompt = _build_prompt(
-            subject, module, topic, content, notes_block, num_questions, feedback
+            subject,
+            module,
+            topic,
+            content,
+            notes_block,
+            num_questions,
+            feedback
         )
 
         try:
+
             # JSON mode makes the model return valid JSON, so fewer retries
-            response = get_ai_response(
+            response = await get_ai_response_async(
                 prompt,
                 max_tokens=max_tokens,
                 json_mode=True
             )
+
             data = _extract_json(response)
+
             questions = _validate_questions(data, num_questions)
 
             if verify:
-                _verify_answers(subject, topic, content, questions)
+                await _verify_answers(
+                    subject,
+                    topic,
+                    content,
+                    questions
+                )
 
             return _shuffle_options(questions)
 
         except (ValueError, TypeError, KeyError) as error:
+
             # Shows in the terminal how often the quiz had to be retried
             print(f"Quiz attempt {attempt} rejected: {error}")
+
             last_error = str(error)
 
     raise ValueError(
